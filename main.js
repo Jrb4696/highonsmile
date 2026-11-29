@@ -121,7 +121,11 @@
         var edge = box.getBoundingClientRect().left + parseFloat(getComputedStyle(box).paddingLeft);
         track.style.setProperty('--edge', edge + 'px');
         track.scrollLeft = 0;
-        travel = Math.max(0, track.scrollWidth - root.clientWidth);
+        // Stop when the last card lines up with the right edge of the page content. Measured from the cards
+        // themselves: Safari can make the row itself far wider than its cards, so its width can't be trusted.
+        var all = track.querySelectorAll('.svc');
+        var cardsEnd = all[all.length - 1].getBoundingClientRect().right - track.getBoundingClientRect().left;
+        travel = Math.max(0, Math.round(cardsEnd + edge - root.clientWidth));
         hs.style.setProperty('--travel', travel + 'px');
       }
     }
@@ -138,22 +142,28 @@
     onScroll();
   }
 
+  var inkOn = -1, zoomAt = '';
   function onScroll() {
     var vh = window.innerHeight;
     if (track && root.classList.contains('hs-pin')) {
       var done = Math.max(0, Math.min(travel, -hs.getBoundingClientRect().top));
-      track.style.transform = 'translate3d(' + (-done) + 'px, 0, 0)';
+      var move = 'translate3d(' + (-done) + 'px, 0, 0)';
+      if (track.style.transform !== move) track.style.transform = move;
     }
     if (ink) {
       ink.classList.add('is-scrub');
       var r = ink.getBoundingClientRect();
       var words = ink.querySelectorAll('.w');
       var on = Math.round(words.length * clamp((vh * 0.9 - r.top) / (r.height + vh * 0.3)));
-      words.forEach(function (w, n) { w.classList.toggle('is-on', n < on); });
+      if (on !== inkOn) {
+        inkOn = on;
+        words.forEach(function (w, n) { w.classList.toggle('is-on', n < on); });
+      }
     }
     if (zoom) {
       var z = zoom.getBoundingClientRect();
-      zoom.style.setProperty('--zoom', (1.12 - 0.12 * clamp((vh - z.top) / (vh * 0.8))).toFixed(3));
+      var size = (1.12 - 0.12 * clamp((vh - z.top) / (vh * 0.8))).toFixed(3);
+      if (size !== zoomAt) { zoomAt = size; zoom.style.setProperty('--zoom', size); }
     }
   }
 
@@ -176,7 +186,13 @@
     waiting = true;
     requestAnimationFrame(function () { waiting = false; onScroll(); });
   }, { passive: true });
-  window.addEventListener('resize', layout);
+  // A phone's toolbar changes only the height, again and again while scrolling: lay out once it has settled
+  var lastWidth = window.innerWidth, settle = 0;
+  window.addEventListener('resize', function () {
+    clearTimeout(settle);
+    if (window.innerWidth !== lastWidth) { lastWidth = window.innerWidth; layout(); }
+    else settle = setTimeout(layout, 200);
+  });
   window.addEventListener('load', layout);
   if ('ResizeObserver' in window) {
     var heights = new ResizeObserver(layout);
@@ -692,6 +708,69 @@
     box.addEventListener('click', function (e) { if (e.detail) follow(e); });
     range.addEventListener('input', function () { set(Number(range.value)); });
   });
+
+  // Mac Safari moves the page in separate jumps for each notch of a mouse wheel. Glide between them instead.
+  // Trackpads are already smooth, so their movement is passed through one to one.
+  // ?wheel=off compares with Safari's own scrolling; ?wheel=on previews this in other browsers.
+  (function () {
+    var asked = (location.search.match(/[?&]wheel=(on|off)/) || [])[1];
+    var macSafari = navigator.vendor === 'Apple Computer, Inc.' && !navigator.maxTouchPoints;
+    if (asked === 'off' || (!macSafari && asked !== 'on')) return;
+
+    var EASE = 90;          // milliseconds: higher glides longer
+    var GESTURE_GAP = 200;  // a pause this long starts a new gesture
+    var target = 0, at = 0, written = 0, frame = 0, lastEvent = -1e9, lastFrame = 0;
+    var ours = false, trackpad = false, quick = 0;
+
+    function bottom() { return document.documentElement.scrollHeight - document.documentElement.clientHeight; }
+    function put(y) {
+      // 'instant', because the page's own smooth scrolling would otherwise fight each step
+      window.scrollTo({ top: y, behavior: 'instant' });
+      written = window.scrollY;
+    }
+    function stop() { if (frame) cancelAnimationFrame(frame); frame = 0; }
+    function glide(now) {
+      // Something else moved the page (scrollbar, keyboard, a link): let it
+      if (Math.abs(window.scrollY - written) > 2) { frame = 0; return; }
+      var dt = Math.min(50, Math.max(1, now - lastFrame));
+      lastFrame = now;
+      at += (target - at) * (1 - Math.exp(-dt / EASE));
+      if (Math.abs(target - at) < 0.5) at = target;
+      put(at);
+      frame = at === target ? 0 : requestAnimationFrame(glide);
+    }
+    // A box that scrolls by itself keeps its normal scrolling
+    function scrollsInside(el) {
+      for (; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+        if (el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY)) return true;
+      }
+      return false;
+    }
+
+    window.addEventListener('wheel', function (e) {
+      var gap = e.timeStamp - lastEvent;
+      lastEvent = e.timeStamp;
+      if (gap > GESTURE_GAP) { ours = false; trackpad = false; quick = 0; }
+      // Signs of a trackpad: any sideways movement, or events arriving in a rapid stream
+      quick = gap < 22 ? quick + 1 : 0;
+      if (e.deltaX !== 0 || quick >= 2) trackpad = true;
+
+      if (e.defaultPrevented || e.ctrlKey || e.shiftKey || !e.cancelable || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      if (getComputedStyle(document.body).overflowY === 'hidden' || scrollsInside(e.target)) return;
+      // A gesture that begins like a trackpad (tiny steps) is left to the browser
+      if (!ours && (trackpad || (e.deltaMode === 0 && Math.abs(e.deltaY) < 4))) { stop(); if (Math.abs(e.deltaY) < 4) trackpad = true; return; }
+
+      e.preventDefault();
+      ours = true;
+      var step = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? window.innerHeight : 1);
+      if (!frame || Math.abs(window.scrollY - written) > 2) { at = target = written = window.scrollY; }
+      target = Math.max(0, Math.min(bottom(), target + step));
+      if (trackpad) { stop(); at = target; put(at); return; }
+      if (!frame) { lastFrame = performance.now(); frame = requestAnimationFrame(glide); }
+    }, { passive: false });
+    window.addEventListener('pointerdown', stop, true);
+    window.addEventListener('keydown', stop, true);
+  })();
 
   // Footer year
   var y = document.getElementById('year');
