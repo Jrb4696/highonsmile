@@ -243,6 +243,7 @@ em { font-style: normal; color: inherit; }
 .svc__more::after { content: ""; position: absolute; inset: 0; }
 .svc--champagne { background: var(--champagne); color: var(--espresso); }
 .svc--sand { background: var(--sand); color: var(--espresso); }
+.svc--tan { background: #E4D2BF; color: var(--espresso); }
 .svc--espresso { background: var(--espresso); }
 .svc--photo { background: linear-gradient(180deg, var(--espresso) 0%, var(--deep-bronze) 55%, var(--espresso) 100%); }
 .svc--photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 900ms var(--ease); }
@@ -353,6 +354,15 @@ em { font-style: normal; color: inherit; }
 @media (max-width: 760px) {
   .grid--capsules .card { min-height: 252px; border-radius: 112px; padding: 96px 32px 32px; }
   .grid--capsules .card p { max-width: 28ch; }
+}
+/* Two-across capsules with a subtitle and longer description (Aesthetics page) */
+.grid.grid--detail .card { justify-content: center; padding-left: 56px; padding-right: 56px; }
+.grid.grid--detail .card .tags { max-width: 100%; margin-bottom: 12px; text-wrap: balance; }
+.grid.grid--detail .card p:not(.tags) { max-width: 46ch; }
+@media (max-width: 1000px) { .grid.grid--detail { grid-template-columns: 1fr; } }
+@media (max-width: 760px) {
+  .grid.grid--detail .card { border-radius: 88px; padding: 96px 32px 36px; }
+  .grid.grid--detail .card p:not(.tags) { max-width: 28ch; }
 }
 
 .chips { display: flex; flex-wrap: wrap; gap: var(--sp-sm); }
@@ -478,8 +488,19 @@ em { font-style: normal; color: inherit; }
 .slide-over { position: relative; z-index: 2; border-radius: 32px 32px 0 0; margin-top: -32px; box-shadow: 0 -24px 60px rgba(46, 33, 23, 0.18);
   background: radial-gradient(50% 55% at 8% 4%, var(--champagne), transparent 70%), radial-gradient(45% 45% at 40% 100%, var(--sand), transparent 75%), var(--ivory); }
 .statement.stack-under { background: var(--white); }
+.stack-under.stack-under--ivory { background: var(--ivory); }
+.cta.slide-over { background: var(--sand); padding: var(--sp-4xl) 0; }
+/* The bottom section and the footer roll over together while the section underneath stays still.
+   An empty space as tall as the footer keeps it held to the very end; the footer is pulled up into that space. */
+.js .rolls-over::after { content: ""; display: block; height: var(--foot, 0px); }
+.js .rolls-over + .footer { margin-top: calc(-1 * var(--foot, 0px)); }
 .slide-over.slide-over--cream { background: var(--ivory); }
 .slide-over--cream .hs { background: transparent; }
+/* Home treatments panel: dark brown with light text */
+#treatments.slide-over { background: var(--dark-bronze); }
+#treatments .hs__head .heading, #treatments .hs__head .heading em { color: var(--ivory); }
+#treatments .hs__head .eyebrow { color: var(--champagne); }
+#treatments .hs__head p:last-child { color: var(--sand); }
 .contact { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: var(--sp-3xl); align-items: start; }
 .contact .heading { margin-bottom: var(--sp-lg); }
 .contact__list { border-top: 1px solid var(--border); margin: var(--sp-xl) 0; }

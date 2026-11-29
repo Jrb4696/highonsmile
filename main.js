@@ -104,6 +104,9 @@
   var unders = Array.prototype.slice.call(document.querySelectorAll('.stack-under'));
   var wide = window.matchMedia('(min-width: 901px) and (min-height: 640px)');
   var travel = 0;
+  var ending = document.querySelector('main > .cta.slide-over:last-child');
+  var rolls = ending && ending.parentNode;
+  var footer = document.querySelector('.footer');
 
   function clamp(v) { return Math.max(0, Math.min(1, v)); }
 
@@ -121,6 +124,11 @@
         travel = Math.max(0, track.scrollWidth - root.clientWidth);
         hs.style.setProperty('--travel', travel + 'px');
       }
+    }
+    // Pages ending in a sliding call-to-action: tell the styles how tall the footer is
+    if (rolls && footer) {
+      rolls.classList.add('rolls-over');
+      root.style.setProperty('--foot', footer.offsetHeight + 'px');
     }
     // The next panel slides over these sections: hold each one once its end is on screen
     unders.forEach(function (under) {
@@ -173,6 +181,7 @@
   if ('ResizeObserver' in window) {
     var heights = new ResizeObserver(layout);
     unders.forEach(function (under) { heights.observe(under); });
+    if (rolls && footer) heights.observe(footer);
   }
   layout();
 
