@@ -1,4 +1,4 @@
-/* High on Smile: shared site script (menu, reveal, booking form, year) */
+/* High On Smile: shared site script (menu, reveal, booking form, year) */
 (function () {
   var CLINIC = '916380218872';
 
@@ -175,6 +175,124 @@
     unders.forEach(function (under) { heights.observe(under); });
   }
   layout();
+
+  // Phones: stack the service cards. One value ("pos") places every card, so they always move
+  // in the same frame. The front card follows the finger, then eases into place without overshoot.
+  (function () {
+    if (!track) return;
+    var phone = window.matchMedia('(max-width: 760px)');
+    var cards = Array.prototype.slice.call(track.querySelectorAll('.svc'));
+    cards.forEach(function (card) {
+      var slot = document.createElement('div');
+      slot.className = 'svc-slot';
+      track.insertBefore(slot, card);
+      slot.appendChild(card);
+    });
+    var PEEK = 14, SHRINK = 0.05, last = cards.length - 1;
+    var pos = 0, anim = 0, drag = null, swiped = false;
+
+    function limit(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+    function travelWidth() { return cards[0].offsetWidth + 48; } // far enough to leave the screen
+
+    function draw() {
+      var on = phone.matches;
+      var away = on ? travelWidth() : 0;
+      cards.forEach(function (card, i) {
+        if (!on) {
+          card.style.transform = card.style.zIndex = card.style.visibility = '';
+          return;
+        }
+        var p = i - pos; // 0 = front, 1 = next, below 0 = swiped away
+        card.style.zIndex = cards.length - i;
+        card.style.visibility = p > 2.99 || p < -0.995 ? 'hidden' : '';
+        card.style.transform = p > 0
+          ? 'translate3d(' + (p * PEEK) + 'px, 0, 0) scale(' + (1 - Math.min(p, 3) * SHRINK) + ')'
+          : 'translate3d(' + (p * away) + 'px, 0, 0) rotate(' + (p * 4) + 'deg)';
+      });
+    }
+
+    function stop() { if (anim) cancelAnimationFrame(anim); anim = 0; }
+    function go(to) {
+      stop();
+      to = limit(to, 0, last);
+      var from = pos, began = null;
+      var length = 180 + 160 * Math.min(1, Math.abs(to - from));
+      function tick(t) {
+        if (began === null) began = t;
+        var k = Math.min(1, (t - began) / length);
+        pos = from + (to - from) * (1 - Math.pow(1 - k, 3));
+        draw();
+        anim = k < 1 ? requestAnimationFrame(tick) : 0;
+      }
+      anim = requestAnimationFrame(tick);
+    }
+
+    track.addEventListener('pointerdown', function (e) {
+      swiped = false;
+      if (!phone.matches || !e.isPrimary || e.button > 0) return;
+      stop();
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, from: pos, card: Math.round(pos), lastX: e.clientX, lastT: e.timeStamp, speed: 0, moving: false };
+    });
+    track.addEventListener('pointermove', function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!drag.moving) {
+        if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy)) return;
+        drag.moving = swiped = true;
+        drag.x = e.clientX; // start from here so the card does not jump
+        dx = 0;
+        if (track.setPointerCapture) track.setPointerCapture(e.pointerId);
+      }
+      var dt = e.timeStamp - drag.lastT;
+      if (dt > 0) drag.speed = (e.clientX - drag.lastX) / dt;
+      drag.lastX = e.clientX; drag.lastT = e.timeStamp;
+      // One card per swipe, and a firm stop at both ends
+      pos = limit(drag.from - dx / travelWidth(), Math.max(0, drag.card - 1), Math.min(last, drag.card + 1));
+      draw();
+    });
+    function release(e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var d = drag, to = d.card;
+      drag = null;
+      if (d.moving && e.type === 'pointerup') {
+        var moved = pos - d.card;
+        var flick = e.timeStamp - d.lastT < 100 && Math.abs(d.speed) > 0.35 ? (d.speed < 0 ? 1 : -1) : 0;
+        if (flick) to = flick > 0 ? Math.ceil(pos - 0.01) : Math.floor(pos + 0.01);
+        else if (Math.abs(moved) > 0.18) to = d.card + (moved > 0 ? 1 : -1);
+        to = limit(to, d.card - 1, d.card + 1);
+      }
+      go(to);
+    }
+    track.addEventListener('pointerup', release);
+    track.addEventListener('pointercancel', release);
+    track.addEventListener('dragstart', function (e) { if (phone.matches) e.preventDefault(); });
+
+    // A swipe must not open a link, and tapping the edge of a card behind brings it forward
+    track.addEventListener('click', function (e) {
+      if (!phone.matches) return;
+      var i = cards.indexOf(e.target.closest('.svc'));
+      if (swiped && e.detail !== 0) { e.preventDefault(); swiped = false; return; }
+      if (i >= 0 && i - pos > 0.5) { e.preventDefault(); go(i); }
+    }, true);
+    // Keyboard: bring the focused card to the front
+    track.addEventListener('focusin', function (e) {
+      if (!phone.matches || !e.target.matches(':focus-visible')) return;
+      var i = cards.indexOf(e.target.closest('.svc'));
+      if (i >= 0) go(i);
+    });
+
+    function reset() {
+      stop();
+      drag = null;
+      pos = Math.round(pos);
+      if (phone.matches) track.scrollLeft = 0;
+      draw();
+    }
+    if (phone.addEventListener) phone.addEventListener('change', reset);
+    window.addEventListener('resize', function () { if (!drag && !anim) draw(); });
+    window.addEventListener('load', draw);
+    draw();
+  })();
 
   // Hero: a blob at the pointer shows the second photo, and the clinic photo behind ripples like water.
   // Only the background is drawn by the ripple, so the doctor and the text never bend.
@@ -483,7 +601,9 @@
 
     function moveCursor(e) {
       var r = stage.getBoundingClientRect();
-      cursor.style.transform = 'translate(' + (e.clientX - r.left) + 'px, ' + (e.clientY - r.top) + 'px)';
+      // `translate`, not `transform`: the grow/shrink `scale` would also shrink a transform's offset,
+      // making the circle fly in from the left edge
+      cursor.style.translate = (e.clientX - r.left) + 'px ' + (e.clientY - r.top) + 'px';
       stage.classList.toggle('has-cursor', e.pointerType === 'mouse');
     }
     stage.addEventListener('pointerdown', function (e) {
@@ -527,6 +647,43 @@
     measure();
   })();
 
+  // Before & after: the divider follows the mouse or a sideways swipe; arrow keys work too
+  document.querySelectorAll('[data-compare]').forEach(function (box) {
+    var range = box.querySelector('.compare__range');
+    var touch = null;
+    // resting = glide back smoothly; otherwise stick to the pointer
+    function set(percent, resting) {
+      var v = Math.max(0, Math.min(100, percent));
+      box.classList.toggle('is-resting', !!resting);
+      box.style.setProperty('--pos', v + '%');
+      range.value = Math.round(v);
+    }
+    function follow(e) {
+      var r = box.getBoundingClientRect();
+      set((e.clientX - r.left) / r.width * 100);
+    }
+    box.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse') follow(e);
+      else touch = { x: e.clientX, y: e.clientY, sideways: false };
+    });
+    box.addEventListener('pointermove', function (e) {
+      if (e.pointerType !== 'mouse') {
+        if (!touch) return;
+        // Wait for a clearly sideways swipe, so scrolling the page does not move the divider
+        var dx = Math.abs(e.clientX - touch.x);
+        if (!touch.sideways && (dx < 6 || dx < Math.abs(e.clientY - touch.y))) return;
+        touch.sideways = true;
+      }
+      follow(e);
+    });
+    box.addEventListener('pointerup', function () { touch = null; });
+    box.addEventListener('pointercancel', function () { touch = null; });
+    box.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') set(50, true); });
+    // A tap moves the divider to that spot (a scroll does not count as a tap)
+    box.addEventListener('click', function (e) { if (e.detail) follow(e); });
+    range.addEventListener('input', function () { set(Number(range.value)); });
+  });
+
   // Footer year
   var y = document.getElementById('year');
   if (y) y.textContent = new Date().getFullYear();
@@ -566,7 +723,7 @@
     }
     var slot = form.querySelector('input[name="slot"]:checked');
     var lines = [
-      'Hello High on Smile, I would like to book an appointment.',
+      'Hello High On Smile, I would like to book an appointment.',
       '',
       'Name: ' + form.name.value.trim(),
       'Phone: ' + form.phone.value.trim(),
