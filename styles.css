@@ -658,3 +658,24 @@ main:has(> .cta:last-child) + .footer { background: var(--sand); }
   }
   .mbar .btn { padding: 16px; }
 }
+
+/* ===== Oral & maxillofacial surgery page + links to it ===== */
+.term-link { color: inherit; text-decoration: underline; text-decoration-style: dotted; text-decoration-color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 3px; transition: color var(--dur) var(--ease), text-decoration-color var(--dur) var(--ease); }
+.term-link:hover, .term-link:focus-visible { color: var(--accent); text-decoration-style: solid; }
+a.card { color: inherit; }
+.mfs .card { scroll-margin-top: 120px; }
+.mfs__ask { background: var(--champagne); border-color: var(--champagne); }
+.mfs__ask:hover { background: var(--sand); }
+.mfs__ask p, .mfs__ask .label { color: var(--espresso); }
+.mfs__go { padding-top: var(--sp-md); font-weight: 600; color: var(--espresso); }
+.grid--capsules .mfs__ask { padding-top: 34px; }
+.card__more { margin-top: var(--sp-md); font-size: var(--caption); font-weight: 600; color: var(--accent); }
+.section.section--flush-top { padding-top: 0; }
+/* Family dentistry card: white fade from the top so the title and text read clearly over the room photo */
+.svc--room::after { content: ""; position: absolute; inset: 0 0 auto 0; height: 55%; background: linear-gradient(180deg, rgba(255,255,255,0.92) 0%, rgba(255,255,255,0.7) 40%, rgba(255,255,255,0) 100%); pointer-events: none; z-index: 0; }
+.svc--room > :not(img) { z-index: 1; }
+.svc--room .svc__num, .svc--room h3, .svc--room h3 + p { text-shadow: none; }
+/* Centred page hero (oral & maxillofacial surgery page) */
+.page-hero--center .container { text-align: center; }
+.page-hero--center .display, .page-hero--center .lead { margin-left: auto; margin-right: auto; }
+.page-hero--center .btn-row { justify-content: center; }
