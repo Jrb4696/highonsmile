@@ -393,7 +393,7 @@ em { font-style: normal; color: inherit; }
 .steps-inline b { display: block; color: var(--accent); font-size: var(--label); margin-bottom: 4px; }
 
 /* ---------- Before / After ---------- */
-.cases { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-lg); }
+.cases { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--sp-lg); }
 /* Before and after slider: the "before" layer is cut off at --pos, which follows the pointer */
 .compare { --pos: 50%; position: relative; aspect-ratio: 2 / 1; border-radius: var(--r-card); overflow: hidden; cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .compare:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
